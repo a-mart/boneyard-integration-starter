@@ -24,4 +24,8 @@ jobs:
       - run: npm test
       - run: npm run kit:check
       - run: npm run build
-      - run: docker build --tag example-tickets-mcp:ci .
+      - name: Build the image using the Docker Official Images mirror on ECR Public
+        run: >-
+          docker build
+          --build-arg NODE_IMAGE=public.ecr.aws/docker/library/node:22-bookworm-slim
+          --tag example-tickets-mcp:ci .
