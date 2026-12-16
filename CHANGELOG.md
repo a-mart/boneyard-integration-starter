@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The example wait now defaults to 20 seconds for V2 calls. Follow-ups can
+  still request up to 50 seconds. Review the changed tool after upgrading.
+- The server and mock gateway recognize `follow_up`. The kit shows V2 and
+  MCP names and warns about long wait defaults and truncated descriptions.
+- Updated registration steps and run-specific tool availability.
+
 - Long-running tools for Boneyard follow-ups (`docs/long-running.md`, contract section 9): a wait tool,
   `ticket_wait_for_update`, that waits at most 50 seconds and answers `timedOut: true` while nothing
   changed; and an optional `/mcp-tasks` endpoint (protocol 2025-11-25, v1 SDK) whose `tickets_export`

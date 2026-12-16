@@ -2,14 +2,14 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { z } from "zod";
 
-import { MAX_WAIT_SECONDS } from "../../contract/boneyard.js";
+import { HOST_CALL_SECONDS, MAX_WAIT_SECONDS } from "../../contract/boneyard.js";
 import type { TicketSummary } from "../backend/tickets.js";
 import { jsonResult } from "../output.js";
 import { audited, type ToolRegistration } from "./context.js";
 
 export const TICKET_WAIT_FOR_UPDATE = "ticket_wait_for_update";
 export const WAIT_POLL_MS = 1_000;
-const DEFAULT_WAIT_SECONDS = 45;
+const DEFAULT_WAIT_SECONDS = 20;
 
 const InputSchema = z
   .object({
@@ -21,7 +21,7 @@ const InputSchema = z
       .min(1)
       .max(MAX_WAIT_SECONDS)
       .default(DEFAULT_WAIT_SECONDS)
-      .describe(`How long to wait, at most ${MAX_WAIT_SECONDS} seconds. If the ticket has not changed by then, the answer says timedOut: true; call again to keep waiting.`),
+      .describe(`Defaults to ${DEFAULT_WAIT_SECONDS} seconds. Keep direct waits below ${HOST_CALL_SECONDS} seconds. Follow-ups can wait up to ${MAX_WAIT_SECONDS} seconds. If the ticket has not changed by then, the answer says timedOut: true; call again to keep waiting.`),
   })
   .strict();
 

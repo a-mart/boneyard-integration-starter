@@ -43,7 +43,13 @@ The admin makes the final choice. A mode change applies to the next call.
 
 An agent manager can then grant the connection to an agent. Agents only ever
 see tools that are reviewed, not Off, and on a connection granted to them.
-Worker sub-agents never get integrations.
+V2 limits the list further for some runs.
+
+- Unattended runs receive only Allow tools.
+- An assistant responding to another agent receives only Allow tools marked
+  `readOnlyHint: true` with `destructiveHint` false or absent. It cannot ask a
+  person for approval.
+- Worker sub-agents receive no integrations.
 
 ## What the admin sees
 
@@ -64,10 +70,12 @@ only for the model.
 
 ## What agents see
 
-A tool `tickets_search` on connection `helpdesk` appears to an agent as
-`mcp__boneyard__helpdesk__tickets_search` (Allow) or
-`mcp__boneyard_ask__helpdesk__tickets_search` (Ask). Names over 64 characters
-are cut off, which is why short tool names matter.
+For `tickets_search` on connection `helpdesk`, V2 uses
+`helpdesk__tickets_search`. MCP clients may show
+`mcp__boneyard_allow__helpdesk__tickets_search` (Allow) or
+`mcp__boneyard_ask__helpdesk__tickets_search` (Ask). Keep the full name
+within 64 characters for portability. V2 shows the first 2,000 characters
+of the description, so explain the purpose and side effects early.
 
 When your server is unreachable, the agent gets a "temporarily unavailable"
 tool error for that connection only. Everything else keeps working.

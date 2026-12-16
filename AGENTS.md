@@ -60,7 +60,7 @@ npm run kit -- dev <url> --token-file <file> --exec tools --exec 'call <tool> {"
 6. **Names:** lowercase `snake_case`, at most 32 characters, matching
    `^[A-Za-z0-9_.-]+$`. Renaming or reclassifying a tool, or changing its
    description or schema, sends it back to admin review (Off). Don't churn
-   tool metadata.
+   tool metadata. Keep descriptions within 2,000 characters so V2 shows them in full.
 7. **Input schemas are objects**, with described, bounded properties and
    `additionalProperties: false`. Validate with zod.
 8. **Errors are results.** Failures return `isError: true` with a message
@@ -82,7 +82,8 @@ npm run kit -- dev <url> --token-file <file> --exec tools --exec 'call <tool> {"
     (roots, projects, mailboxes) never appear in names, descriptions or
     schemas; a change would send the tools back to review. See
     [backends.md](docs/backends.md#configuration-the-admin-sets).
-14. **Long work is a wait tool or a task, never a call that runs past 60 s.**
+14. **Use a wait tool or a task for long work.** V2 host calls default to
+    30 seconds. Default to a 20-second wait and reserve longer waits for follow-ups.
     A wait tool waits at most 50 seconds and answers `timedOut: true`
     (not an error) while the work goes on; it is read-only. A task tool
     lives on an endpoint whose newest protocol is `2025-11-25`, uses
@@ -187,7 +188,7 @@ language's official MCP SDK, and point `npm run kit -- check` at it.
 | Writing tests against a real backend | Real data in CI logs | Use a fake backend or synthetic fixture roots; `kit check --fake` |
 | Listing configured roots in a schema `enum` | Every configuration change sends the tool back to review | Static schema; a read tool lists the roots |
 | Mapped drive letters in a Windows service | The service can't see them | UNC paths |
-| A tool that runs for minutes in one call | The gateway cancels it at 60 s and the agent sees a timeout | A wait tool (at most 50 s, `timedOut: true`) or an MCP task |
+| A tool that runs for minutes in one call | V2 host calls time out after 30 s by default | A wait tool (at most 50 s, `timedOut: true`) or an MCP task |
 | A wait tool that answers `isError` while still waiting | The follow-up ends as a failure | Answer normally with `timedOut: true` |
 | Task tools on the `2026-07-28` endpoint | Boneyard never runs them as tasks; that protocol has none | Serve them on an endpoint whose newest protocol is `2025-11-25` |
 | A task store keyed by MCP session | After a gateway restart the task is "lost" | Key tasks to the connection, as `ConnectionTaskStore` does |

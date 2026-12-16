@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createInterface } from "node:readline";
 
-import { AGENT_TOOL_NAME_LIMIT, CALLER_CONTEXT_HEADERS, classifyTool, MAX_TOOL_RESULT_BYTES, SUGGESTED_MODE } from "../contract/boneyard.js";
+import { AGENT_TOOL_NAME_LIMIT, AGENT_TOOL_PREFIX, ALLOW_TOOL_PREFIX, CALLER_CONTEXT_HEADERS, classifyTool, MAX_TOOL_RESULT_BYTES, RUN_TRIGGERS, SUGGESTED_MODE } from "../contract/boneyard.js";
 import { callTool, describeOutcome, listAllTools } from "./calls.js";
 import { authHeaders, connect, type Target } from "./target.js";
 
@@ -9,7 +9,7 @@ export interface DevCaller {
   readonly agentName: string;
   readonly personEmail: string | null;
   readonly channelName: string;
-  readonly trigger: "interactive" | "routine";
+  readonly trigger: (typeof RUN_TRIGGERS)[number];
   readonly sendContext: boolean;
 }
 
@@ -18,7 +18,7 @@ export interface DevOptions {
   readonly agentName: string;
   readonly personEmail: string;
   readonly channelName: string;
-  readonly trigger: "interactive" | "routine";
+  readonly trigger: (typeof RUN_TRIGGERS)[number];
   readonly sendContext: boolean;
   readonly exec: readonly string[];
   readonly write?: (text: string) => void;
@@ -30,7 +30,7 @@ const HELP = `Commands:
   as agent <name>                Act as another agent
   as person <email|none>         Set the person who started the run
   as channel <name>              Set the channel
-  as trigger <interactive|routine>
+  as trigger <interactive|routine|follow_up>
   context on|off                 Send or omit Boneyard-* caller-context headers
   whoami                         Show the caller-context headers the next call sends
   help, quit`;
@@ -46,12 +46,12 @@ export function callerContextHeaders(caller: DevCaller): Record<string, string> 
     [CALLER_CONTEXT_HEADERS.agentId]: stableUuid(`agent:${caller.agentName}`),
     [CALLER_CONTEXT_HEADERS.agentName]: encodeURIComponent(caller.agentName),
     [CALLER_CONTEXT_HEADERS.runId]: randomUUID(),
-    [CALLER_CONTEXT_HEADERS.toolCallId]: `call_${randomUUID().replaceAll("-", "").slice(0, 24)}`,
     [CALLER_CONTEXT_HEADERS.channelId]: stableUuid(`channel:${caller.channelName}`),
     [CALLER_CONTEXT_HEADERS.channelName]: encodeURIComponent(caller.channelName),
     [CALLER_CONTEXT_HEADERS.trigger]: caller.trigger,
     [CALLER_CONTEXT_HEADERS.contextStatus]: "verified",
   };
+  if (caller.trigger !== "follow_up") headers[CALLER_CONTEXT_HEADERS.toolCallId] = `call_${randomUUID().replaceAll("-", "").slice(0, 24)}`;
   if (caller.personEmail !== null) {
     headers[CALLER_CONTEXT_HEADERS.personId] = stableUuid(`person:${caller.personEmail}`);
     headers[CALLER_CONTEXT_HEADERS.personEmail] = encodeURIComponent(caller.personEmail);
@@ -72,10 +72,11 @@ async function listTools(target: Target, connectionId: string, write: (text: str
     for (const tool of await listAllTools(session)) {
       const toolClass = classifyTool(tool.annotations);
       const mode = SUGGESTED_MODE[toolClass];
-      const entry = mode === "Allow" ? "boneyard" : "boneyard_ask";
-      const exposed = `mcp__${entry}__${connectionId}__${tool.name}`;
-      const clamp = exposed.length > AGENT_TOOL_NAME_LIMIT ? ` (over ${AGENT_TOOL_NAME_LIMIT} characters, will be clamped)` : "";
-      write(`${tool.name}  [${toolClass}; suggested ${mode}; new tools start Off]\n  agents see: ${exposed}${clamp}\n  ${tool.description ?? "(no description)"}\n`);
+      const hostName = `${connectionId}__${tool.name}`;
+      const exposed = (mode === "Allow" ? ALLOW_TOOL_PREFIX : AGENT_TOOL_PREFIX) + hostName;
+      const clamp = exposed.length > AGENT_TOOL_NAME_LIMIT ? ` (over ${AGENT_TOOL_NAME_LIMIT} characters, may be shortened)` : "";
+      const names = mode === "Off" ? "Hidden while Off" : `V2: ${hostName}\n  MCP: ${exposed}${clamp}`;
+      write(`${tool.name}  [${toolClass}; suggested ${mode}; new tools start Off]\n  ${names}\n  ${tool.description ?? "(no description)"}\n`);
     }
   } finally {
     await session.close();
@@ -108,8 +109,9 @@ export function applyAs(caller: DevCaller, rest: string): DevCaller | string {
   if (match[1] === "agent") return { ...caller, agentName: value };
   if (match[1] === "person") return { ...caller, personEmail: value === "none" ? null : value };
   if (match[1] === "channel") return { ...caller, channelName: value };
-  if (value === "interactive" || value === "routine") return { ...caller, trigger: value };
-  return "Trigger is interactive or routine.";
+  const trigger = RUN_TRIGGERS.find((item) => item === value);
+  if (trigger) return { ...caller, trigger };
+  return "Use interactive, routine or follow_up.";
 }
 
 export async function handleCommand(target: Target, options: DevOptions, caller: DevCaller, line: string, write: (text: string) => void): Promise<DevCaller | null> {

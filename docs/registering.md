@@ -15,25 +15,27 @@ and any secrets the headers need.
 ## Steps
 
 1. **Open** Workspace administration → **Integrations** → **Add connection**.
-2. **Identify it.** Enter an id (lowercase letters, digits and single hyphens,
-   up to 32 characters, such as `helpdesk` or `files-billing`), a title and a
-   description. The id becomes part of the tool names agents see, so keep it
-   short.
-3. **Enter the URL**, for example `http://example-tickets:8750/mcp` on the
-   same host, or `https://tickets-mcp.example.com/mcp` elsewhere.
-4. **Optionally import `server.json`.** Paste or upload the server's
-   `server.json`. Boneyard reads the `remotes` entry and shows a form for
-   its headers: which are required, which are secret, and the defaults and
-   choices. Without it, you configure a URL and one optional auth header by
-   hand.
-5. **Set the secrets.** Either:
-   - **Generate a token.** Boneyard creates a random connection token, saves
+2. **Import settings if available.** Select **Import an MCP Registry server.json**,
+   paste the JSON and select **Use its remote settings**. Check the URL and
+   headers before entering secrets. Importing replaces the draft headers.
+3. **Check the details.** Enter or confirm the title, description and ID.
+   Start the ID with a lowercase letter and use lowercase letters, digits
+   and single hyphens between words (up to 32 characters). Keep it short,
+   like `helpdesk`, because agents see it in every tool name.
+4. **Check the Streamable HTTP URL and headers.** For example, use
+   `http://example-tickets:8750/mcp` on the private Docker network or
+   `https://tickets-mcp.example.com/mcp` elsewhere. For manual setup, select
+   **Use a connection token** for bearer authentication. Use **Add header**
+   or **Add secret header** for additional headers.
+5. **Set the secrets.** Choose one of the following options.
+   - Select **Generate connection token**. Boneyard creates a random connection token, saves
      it in its secret store and shows it **once**. Where the server's operator
      can read that store (see [where secrets live](#where-secrets-live)), they
      install it from there as `CONNECTION_TOKEN_FILE` (or the equivalent) and
      nobody copies it by hand. Otherwise, copy it to the server owner once.
-   - **Enter a secret** the server owner gave you, such as an API key for a
-     third-party MCP server.
+   - Select **Enter secret** to use a value from the server owner, then select
+     **Save secret to Bitwarden**. For a bearer header with a configured
+     `Bearer ` prefix, enter just the token.
 
    Secrets go into Boneyard's secret store through a write-only form. Nobody,
    admins included, can read them back later. To replace a secret, enter a new
@@ -42,17 +44,17 @@ and any secrets the headers need.
    uses it (for attribution or its own audit) and the server owner has set
    their server to trust it. It sends the agent, run, channel and person
    (including email) with every call. See the [contract](contract.md#4-caller-context-optional-boneyard--headers).
-7. **Save and test.** Boneyard connects through its gateway, checks
-   authentication and discovers the tools. Errors show as unreachable,
+7. Select **Save connection**. The gateway discovers tools within a minute.
+   To retry, open **Overview** and select **Refresh** under **Test and refresh**.
+   Errors show as unreachable,
    authentication failed, protocol error or invalid tool list.
-8. **Review the tools.** Every tool arrives **new** and **Off**. For each
+8. Open **Tools**. Every tool arrives **new** and **Off**. For each
    one, read the description and input schema, look at the suggested mode
    (read gets Allow, write gets Ask, destructive or unannotated gets Off),
    then set **Off**, **Ask** or **Allow**.
-9. **Grant agents.** Agent managers turn the connection on for specific agents
-   in each agent's manage dialog. Only reviewed tools that aren't Off appear, and
-   only to granted agents. An agent picks up newly listed tools after its
-   runtime restarts, which Boneyard does when the agent is idle.
+9. Open **Access** to grant the connection to the intended agents. Only
+   reviewed tools in Ask or Allow mode are eligible. [Run type](concepts.md#off-ask-and-allow)
+   can further restrict access. Check **Activity** after the first call.
 
 ## Afterwards
 

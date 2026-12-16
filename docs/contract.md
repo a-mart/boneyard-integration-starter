@@ -37,9 +37,9 @@ the agent's own credentials.
 - Use HTTPS whenever the traffic leaves the Boneyard host. Plain HTTP is
   acceptable only on the same host's private Docker network (see
   [deploying.md](deploying.md)).
-- Answer within 60 seconds. After that, the gateway cancels the call and
-  reports it to the agent as timed out. For work that takes longer, see
-  [section 9](#9-long-running-tools).
+- **V2 host calls default to 30 seconds.** Budget for network and backend
+  latency. The gateway defaults to 60 seconds, but the caller can cancel
+  sooner. Use a [follow-up](#9-long-running-tools) for longer work.
 
 ## 2. Protocol versions
 
@@ -94,11 +94,11 @@ also carries these headers:
 | `Boneyard-Agent-Id` | UUID of the calling agent |
 | `Boneyard-Agent-Name` | Display name of the agent (up to 200 characters) |
 | `Boneyard-Run-Id` | UUID of the agent run that made the call |
-| `Boneyard-Tool-Call-Id` | The model's tool-call id (up to 128 characters) |
+| `Boneyard-Tool-Call-Id` | Model tool-call id (up to 128 characters), omitted for follow-ups |
 | `Boneyard-Channel-Id` | UUID of the channel the run belongs to |
 | `Boneyard-Channel-Name` | Channel name (up to 200 characters) |
-| `Boneyard-Trigger` | `interactive` (a person asked) or `routine` (a schedule); `unknown` if Boneyard can't tell |
-| `Boneyard-Person-Id` | UUID of the person who started the run, or of the routine's sponsor |
+| `Boneyard-Trigger` | `interactive`, `routine`, `follow_up` (background check) or `unknown` |
+| `Boneyard-Person-Id` | UUID of the person who started the run, the routine sponsor or the follow-up owner |
 | `Boneyard-Person-Email` | That person's email address |
 | `Boneyard-Context-Status` | `verified`, `missing` or `invalid`: whether Boneyard could tie the call to a live run |
 
@@ -128,8 +128,9 @@ Rules:
 ### Names
 
 - A name MUST match `^[A-Za-z0-9_.-]{1,128}$` and be unique on the server.
-- Agents see `mcp__boneyard__<connection>__<tool>` (or `mcp__boneyard_ask__...`),
-  cut off at 64 characters. Use **lowercase snake_case of 32 characters or
+- V2 exposes `<connection>__<tool>`. MCP clients can add a prefix such as
+  `mcp__boneyard_allow__` or `mcp__boneyard_ask__`. Keep the full name
+  within 64 characters for portability. Use **lowercase snake_case of 32 characters or
   fewer** (`tickets_search`), and avoid `.` and `-`, which some model providers
   reject.
 - **A tool's name is its identity.** Renaming a tool creates a new tool, which
@@ -180,7 +181,7 @@ that this review is expected, and keep tool metadata stable across replicas.
 |---|---|
 | Tools per server | 500 |
 | `title` | 200 characters |
-| `description` | 8,000 characters |
+| `description` | 8,000 characters in the catalog. V2 shows the first 2,000, so put essential instructions first. |
 | One `tools/call` result, serialized as JSON | **256 KiB** (`262144` bytes) |
 
 ## 6. Results and errors
@@ -226,8 +227,9 @@ An agent can wait for a long job with a Boneyard **follow-up**: Boneyard calls
 one of its tools in the background, in **Allow** mode only, and wakes the agent
 when the job ends. [long-running.md](long-running.md) explains it in full.
 
-- A **wait tool** waits at most **50 seconds** per call and, while the work
-  is not done, answers normally (not as an error) with
+- A **wait tool** defaults to a short wait (20 seconds in the example)
+  and waits at most **50 seconds** per follow-up call. While work continues,
+  it answers normally with
   `structuredContent.timedOut: true`. Boneyard calls it again; the first answer
   without `timedOut: true` is the result. It SHOULD declare `timedOut` in its
   `outputSchema` and MUST be safe to repeat: mark it `readOnlyHint: true`.

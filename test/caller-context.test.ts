@@ -48,3 +48,10 @@ test("malformed caller-context values are dropped, not trusted", () => {
     contextStatus: null,
   });
 });
+
+test("trusted follow-ups keep their trigger without a model tool call", () => {
+  const context = parseCallerContext(lookup({ ...headers, "Boneyard-Trigger": "follow_up" }), true);
+  assert.ok(context.trusted);
+  assert.equal(context.trigger, "follow_up");
+  assert.equal(context.toolCallId, null);
+});

@@ -3,8 +3,8 @@
 `server.json` is optional. It describes how to connect to your server, in the
 **official MCP Registry format** (schema `2025-12-11`). When an admin imports
 it, Boneyard renders a form for your headers, marking each as required or
-secret with its defaults and choices, instead of asking for one free-form auth
-header.
+secret with its defaults and choices. Admins can also add ordinary and
+secret headers manually.
 
 Boneyard reads only the `remotes` entry of type `streamable-http`. There is no
 Boneyard-specific extension, so the same file works in the MCP Registry and in

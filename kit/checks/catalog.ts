@@ -1,6 +1,7 @@
 import {
   AGENT_TOOL_NAME_LIMIT,
-  AGENT_TOOL_PREFIX,
+  ALLOW_TOOL_PREFIX,
+  HOST_DESCRIPTION_LENGTH,
   classifyTool,
   MAX_TOOL_DESCRIPTION_LENGTH,
   MAX_TOOL_TITLE_LENGTH,
@@ -57,7 +58,7 @@ export function checkToolNames(tools: readonly Tool[]): CheckResult {
   for (const tool of tools) {
     if (!TOOL_NAME_PATTERN.test(tool.name)) failures.push(`"${tool.name}" must match ${TOOL_NAME_PATTERN.source}.`);
     else if (!PORTABLE_TOOL_NAME_PATTERN.test(tool.name)) {
-      warnings.push(`"${tool.name}": prefer lowercase snake_case of 32 characters or fewer; agents see ${AGENT_TOOL_PREFIX}<connection>__<tool>, clamped to ${AGENT_TOOL_NAME_LIMIT} characters.`);
+      warnings.push(`"${tool.name}": prefer lowercase snake_case of 32 characters or fewer; keep prefixed names like ${ALLOW_TOOL_PREFIX}<connection>__<tool> within ${AGENT_TOOL_NAME_LIMIT} characters for portability.`);
     }
     if (seen.has(tool.name)) failures.push(`"${tool.name}" is listed more than once.`);
     seen.add(tool.name);
@@ -95,6 +96,7 @@ export function checkMetadata(tools: readonly Tool[]): CheckResult {
     if ((tool.title ?? "").length > MAX_TOOL_TITLE_LENGTH) failures.push(`${tool.name}: title is longer than ${MAX_TOOL_TITLE_LENGTH} characters.`);
     const description = tool.description ?? "";
     if (description.length > MAX_TOOL_DESCRIPTION_LENGTH) failures.push(`${tool.name}: description is longer than ${MAX_TOOL_DESCRIPTION_LENGTH} characters.`);
+    else if (description.length > HOST_DESCRIPTION_LENGTH) warnings.push(`${tool.name}: V2 agents see only the first ${HOST_DESCRIPTION_LENGTH} characters of the description.`);
     if (description.trim().length === 0) warnings.push(`${tool.name}: add a description; the admin reviews it and the agent relies on it.`);
   }
   const status = failures.length > 0 ? "fail" : warnings.length > 0 ? "warn" : "pass";
