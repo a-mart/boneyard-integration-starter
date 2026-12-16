@@ -45,3 +45,12 @@ test(`the wait tool refuses waits longer than ${MAX_WAIT_SECONDS} seconds, which
   assert.equal(missing.isError, true);
   assert.match(textOf(missing), /does not exist/u);
 });
+
+test("the advertised wait default fits direct calls and still allows longer follow-ups", async () => {
+  const server = await startTestServer();
+  const client = await connectClient(server.url);
+  const { tools } = await client.listTools();
+  await client.close();
+  const wait = tools.find((tool) => tool.name === "ticket_wait_for_update");
+  assert.partialDeepStrictEqual(wait?.inputSchema.properties, { timeoutSeconds: { default: 20, maximum: 50 } });
+});

@@ -23,6 +23,11 @@ test("caller-context headers are percent-encoded and use stable ids", () => {
 test("the as command switches the caller", () => {
   assert.deepEqual(applyAs(caller, "person none"), { ...caller, personEmail: null });
   assert.deepEqual(applyAs(caller, "trigger routine"), { ...caller, trigger: "routine" });
+  const follow = applyAs(caller, "trigger follow_up");
+  if (typeof follow === "string") assert.fail(follow);
+  const headers = callerContextHeaders(follow);
+  assert.equal(headers["Boneyard-Trigger"], "follow_up");
+  assert.equal(headers["Boneyard-Tool-Call-Id"], undefined);
   assert.equal(typeof applyAs(caller, "trigger sideways"), "string");
 });
 
@@ -45,7 +50,8 @@ test("the mock gateway lists tools and calls them as the chosen person", async (
     write: (text) => output.push(text),
   });
   const text = output.join("");
-  assert.match(text, /mcp__boneyard__helpdesk__status_get/u);
+  assert.match(text, /V2: helpdesk__status_get/u);
+  assert.match(text, /mcp__boneyard_allow__helpdesk__status_get/u);
   assert.match(text, /mcp__boneyard_ask__helpdesk__note_add/u);
   assert.match(text, /note_add by pat@example\.com/u);
   assert.match(text, /note_add by nobody/u);

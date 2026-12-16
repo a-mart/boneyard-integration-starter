@@ -1,12 +1,12 @@
 import { z } from "zod";
 
-import { MAX_WAIT_SECONDS, WAIT_RESULT_FIELD } from "../../contract/boneyard.js";
+import { HOST_CALL_SECONDS, MAX_WAIT_SECONDS, WAIT_RESULT_FIELD } from "../../contract/boneyard.js";
 import type { Tool } from "../calls.js";
 import { counted, result, type CheckResult } from "../report.js";
 import type { ExecutedCall } from "./behavior.js";
 
 const PropertiesSchema = z.object({ properties: z.record(z.string(), z.unknown()) }).loose();
-const BoundSchema = z.object({ maximum: z.number().optional() }).loose();
+const BoundSchema = z.object({ maximum: z.number().optional(), default: z.number().optional().catch(undefined) }).loose();
 const StructuredSchema = z.record(z.string(), z.unknown());
 const TIMEOUT_LIMITS: Readonly<Record<string, number>> = { timeoutSeconds: MAX_WAIT_SECONDS, timeoutMs: MAX_WAIT_SECONDS * 1_000 };
 
@@ -25,8 +25,11 @@ function timeoutProblems(tool: Tool): string[] {
     if (!(name in input)) return [];
     const bound = BoundSchema.safeParse(input[name]);
     const maximum = bound.success ? bound.data.maximum : undefined;
-    if (maximum !== undefined && maximum <= limit) return [];
-    return [`${tool.name}: ${name} must have a maximum of at most ${limit}, so one wait ends well inside the gateway's 60-second call limit.`];
+    const problems: string[] = [];
+    if (maximum === undefined || maximum > limit) problems.push(`${tool.name}: ${name} must have a maximum of at most ${limit} for follow-ups.`);
+    const hostLimit = name === "timeoutMs" ? HOST_CALL_SECONDS * 1_000 : HOST_CALL_SECONDS;
+    if (bound.success && (bound.data.default ?? 0) >= hostLimit) problems.push(`${tool.name}: default ${name} must be below ${hostLimit} to leave time for V2 host calls.`);
+    return problems;
   });
 }
 
@@ -37,7 +40,7 @@ export function checkWaitTools(tools: readonly Tool[]): CheckResult {
     ...(tool.annotations?.readOnlyHint === true ? [] : [`${tool.name}: Boneyard calls a wait tool again and again and retries it after a lost answer only when it is read-only; set readOnlyHint: true.`]),
     ...timeoutProblems(tool),
   ]);
-  const summary = warnings.length > 0 ? "Some wait tools need attention before Boneyard follow-ups can repeat them safely." : `${counted(waits.length, "wait tool is", "wait tools are")} read-only and wait at most ${MAX_WAIT_SECONDS} seconds.`;
+  const summary = warnings.length > 0 ? "Some wait tools need attention for direct calls or follow-ups." : `${counted(waits.length, "wait tool is", "wait tools are")} read-only and wait at most ${MAX_WAIT_SECONDS} seconds.`;
   return result("follow.wait-tools", "safe", warnings.length > 0 ? "warn" : "pass", summary, warnings);
 }
 

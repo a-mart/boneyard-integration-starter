@@ -22,8 +22,8 @@ Rules that follow from this:
   which is suggested Allow.
 - **Every background call is a normal call.** It passes the gateway's checks,
   carries the connection's headers (and caller context, if that is on, with
-  trigger `follow_up`), is audited, and is limited to 60 seconds and 256 KiB
-  like any other call.
+  trigger `follow_up`), is audited, and returns at most 256 KiB. The gateway
+  defaults to 60 seconds per call. The follow-up can end sooner.
 - **Annotations decide retries.** When a call's outcome is unknown (it timed
   out, the connection dropped, or a task disappeared), Boneyard calls the tool
   again only if it is marked `readOnlyHint: true` or `idempotentHint: true`.
@@ -38,10 +38,11 @@ natural handle and should be cancelled when nobody wants it any more.
 A wait tool waits for something for a bounded time and then says whether it
 happened. Boneyard calls it again until it does.
 
-- It waits **at most 50 seconds** (`MAX_WAIT_SECONDS`), so one call always
-  ends inside the gateway's 60-second call limit. Take the wait as an argument
-  (`timeoutSeconds`, `minimum: 1`, `maximum: 50`) so tests and the kit can use
-  short waits.
+- Use a short default for direct calls. **V2 host calls default to 30 seconds**,
+  including network and backend time. The example waits **20 seconds** by
+  default, leaving 10 seconds for that overhead. Reserve longer waits for
+  follow-ups. The example accepts `timeoutSeconds` from 1 to 50
+  (`MAX_WAIT_SECONDS`), so tests can use short waits too.
 - While the work is not done it answers normally, **not as an error**, with
   `structuredContent.timedOut: true` and the latest status. Declare `timedOut`
   in the tool's `outputSchema`; that is how `kit check` recognizes a wait tool.
@@ -127,7 +128,7 @@ CSV export that the fake backend slows down by `FAKE_EXPORT_DELAY_MS`.
 
 | Check | Mode | What it proves |
 |---|---|---|
-| `follow.wait-tools` | safe | Wait tools are read-only and cap their timeout at 50 seconds |
+| `follow.wait-tools` | safe | Wait tools are read-only, cap waits at 50 seconds and keep any declared default below 30 seconds |
 | `follow.tasks` | safe | Task tools come with the tasks capability, on `2025-11-25`, and are `optional` |
 | `follow.wait-calls` | fake | Wait calls answer in time, say `timedOut` as a boolean, never as an error, and at least one fixture runs out |
 | `follow.task-runs` | fake | Each task tool starts as a task, can be seen from a new session, ends with a result free of secrets, and can be cancelled; an unknown task id is a JSON-RPC error |

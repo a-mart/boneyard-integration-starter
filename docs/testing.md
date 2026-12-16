@@ -38,13 +38,13 @@ The flag is called `--fake` either way.
 | `tools.names` | safe | Names match the contract charset and are unique; non-portable names are a warning |
 | `tools.annotations` | safe | Every tool has `readOnlyHint`, and write tools have `destructiveHint`; otherwise a warning. Also prints each tool's class and suggested mode |
 | `tools.input-schemas` | safe | Every `inputSchema` has `type: "object"` |
-| `tools.metadata` | safe | Titles and descriptions fit the limits; a missing description is a warning |
+| `tools.metadata` | safe | Titles and descriptions fit the limits; missing descriptions and descriptions over the V2 display limit of 2,000 characters warn |
 | `secrets.catalog` | safe | The tool list never contains the token or a canary |
 | `calls.fixtures` | fake | Each planned call succeeds, or fails if the fixture says `"expect": "error"` (otherwise a warning). A call marked `"expect": "refusal"` that succeeds is a **failure** |
 | `secrets.canary` | fake | No tool result contains the token, the `X-Kit-Canary` header value, or any `--canary-file` value (raw, base64, hex or percent-encoded) |
 | `results.size` | fake | Every result is at most 256 KiB serialized |
 | `results.errors` | fake | Invalid arguments come back as `isError` results (a JSON-RPC error is a warning), and nothing fails at the transport level, including an unknown tool name |
-| `follow.wait-tools` | safe | Every wait tool (one whose `outputSchema` declares `timedOut`) is read-only and caps `timeoutSeconds` at 50 (or `timeoutMs` at 50000); otherwise a warning. See [long-running.md](long-running.md) |
+| `follow.wait-tools` | safe | Every wait tool (one whose `outputSchema` declares `timedOut`) is read-only and caps `timeoutSeconds` at 50 (or `timeoutMs` at 50000). A declared default of 30 seconds or more also warns. See [long-running.md](long-running.md) |
 | `follow.tasks` | safe | Tools with `execution.taskSupport` come with the `tasks.requests.tools.call` capability (otherwise a failure), on `2025-11-25`, and use `optional` rather than `required` (otherwise a warning) |
 | `follow.wait-calls` | fake | Wait calls answer within 50 seconds with a boolean `timedOut`, never mark a wait that ran out as an error, and at least one fixture call per wait tool ran out (otherwise a warning) |
 | `follow.task-runs` | fake | Each task tool starts as a task, can be seen from a new session (otherwise a warning), ends with a result that holds no secret, and is `cancelled` after `tasks/cancel`; `tasks/get` on an unknown id is a JSON-RPC error |
@@ -205,15 +205,17 @@ npm run kit:dev    # terminal 2: a mock Boneyard gateway
 kit> tools
 kit> call tickets_search {"query":"vpn"}
 kit> as person someone@example.com
-kit> as trigger routine
-kit> context off
+kit> as trigger follow_up
 kit> whoami
+kit> context off
 ```
 
 Each call sends the connection token and fresh caller-context headers
 (`Boneyard-Run-Id`, `Boneyard-Tool-Call-Id` and the rest, percent-encoded), as
 the gateway does when **Send caller context** is on. `tools` shows each tool's
-class, suggested mode and agent-facing name.
+class, suggested mode and example names for V2 and MCP clients.
+Use `as trigger follow_up` or start with `--trigger follow_up` to simulate a
+background check. These calls omit `Boneyard-Tool-Call-Id`.
 
 To run it without a prompt, for scripts and coding agents:
 

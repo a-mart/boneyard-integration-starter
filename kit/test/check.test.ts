@@ -172,3 +172,20 @@ test("a task server that ignores tasks/cancel fails the task-run check", async (
   assert.equal(statusOf(report, "follow.task-runs"), "fail");
   assert.match(report.checks.find((entry) => entry.id === "follow.task-runs")?.details.join("\n") ?? "", /after tasks\/cancel the task is working/u);
 });
+
+test("wait defaults leave time for V2 calls in either unit", async () => {
+  for (const [name, scale] of [["timeoutSeconds", 1], ["timeoutMs", 1000]] as const) {
+    for (const seconds of [20, 30, 45]) {
+      const properties = { [name]: { type: "integer", maximum: 50 * scale, default: seconds * scale } };
+      const report = await checkRaw({ tools: [{ ...WAIT_TOOL, inputSchema: { type: "object", properties } }] }, { fake: false });
+      assert.equal(statusOf(report, "follow.wait-tools"), seconds < 30 ? "pass" : "warn");
+    }
+  }
+});
+
+test("V2 description truncation warns while catalog overflow fails", async () => {
+  for (const [length, expected] of [[2000, "pass"], [2001, "warn"], [8000, "warn"], [8001, "fail"]] as const) {
+    const report = await checkRaw({ tools: [{ ...WAIT_TOOL, description: "x".repeat(length) }] }, { fake: false });
+    assert.equal(statusOf(report, "tools.metadata"), expected);
+  }
+});

@@ -2,6 +2,7 @@ import { parseArgs } from "node:util";
 
 import { z } from "zod";
 
+import { RUN_TRIGGERS } from "../contract/boneyard.js";
 import { runChecks } from "./check.js";
 import { runDev } from "./dev.js";
 import { loadFixtures } from "./fixtures.js";
@@ -30,7 +31,7 @@ check options:
 
 dev options:
   --connection <id>          Connection id used to show agent-facing tool names (default example)
-  --agent <name> --person <email> --channel <name> --trigger <interactive|routine>
+  --agent <name> --person <email> --channel <name> --trigger <interactive|routine|follow_up>
   --no-context               Do not send Boneyard-* caller-context headers
   --exec "<command>"         Run a REPL command and exit (repeatable)`;
 
@@ -104,7 +105,7 @@ async function main(argv: readonly string[]): Promise<number> {
       agentName: values.agent,
       personEmail: values.person,
       channelName: values.channel,
-      trigger: z.enum(["interactive", "routine"]).parse(values.trigger),
+      trigger: z.enum(RUN_TRIGGERS).parse(values.trigger),
       sendContext: !values["no-context"],
       exec: values.exec,
     });
